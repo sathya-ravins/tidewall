@@ -1,0 +1,28 @@
+id: 4
+slug: tidewall
+title: "Real-Time Collaboration App (Chat + Whiteboard)"
+domain: "Full stack / Real-time"
+cloud: "Azure (Web PubSub, App Service, Cosmos DB, Blob Storage)"
+pitch: "A shared whiteboard you can rewind like a video and branch from any moment, with chat threads pinned to places on the board."
+local: "Node WebSocket server with y-websocket, Azurite for Blob, SolidJS dev server."
+logins: ["Azure account"]
+style:
+  name: "Y2K dopamine"
+  framework: "SolidJS + Vite"
+  notes: "Saturated colours, chrome-effect headings, pixel cursors, chunky rounded buttons, playful sound on join. Respects prefers-reduced-motion."
+stack:
+  - {name: "SolidJS", area: frontend, why: "Fine-grained reactivity updates only the changed stroke, which matters with many live cursors."}
+  - {name: "Yjs (CRDT)", area: realtime, why: "Merges concurrent edits without a central lock; every client converges to the same board."}
+  - {name: "y-websocket / Azure Web PubSub", area: realtime, why: "Transport for CRDT updates; locally a Node server, in the cloud a managed service."}
+  - {name: "perfect-freehand", area: frontend, why: "Turns pointer samples into natural pressure-like strokes."}
+  - {name: "Fastify", area: backend, why: "Lightweight Node server for auth and snapshot persistence."}
+  - {name: "Zod", area: backend, why: "Validates messages crossing the network boundary."}
+  - {name: "Cosmos DB / Blob", area: data, why: "Document snapshots and binary update logs."}
+  - {name: "Playwright (two browser contexts)", area: testing, why: "Proves two users see each other's edits in real time."}
+unique:
+  - {name: "Rewind and branch", what: "The CRDT update log is replayed to scrub the board through time; any past point can be forked into a new board.", why: "Collaboration tools have undo, not a timeline you can branch like git."}
+  - {name: "Anchored threads", what: "Chat messages attach to a board region; moving or deleting shapes there surfaces the thread so context is not lost.", why: "Separates discussion by location instead of one long chat."}
+milestones: ["Solo canvas", "CRDT sync between two tabs", "Presence and cursors", "Persistence and update log", "Rewind slider and fork", "Anchored threads", "Azure design"]
+concepts: ["CRDTs vs operational transform", "WebSocket lifecycle", "Eventual consistency", "Backpressure"]
+interview: ["What happens if two users erase and draw the same stroke offline?", "How large does the update log get and how do you compact it?", "How do you scale WebSockets horizontally?"]
+risks: ["Log growth: snapshot every N updates"]
