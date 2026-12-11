@@ -1,0 +1,13 @@
+{
+  "name": "@tidewall/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/main.ts",
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@tidewall/board": "*",
+    "yjs": "13.6.33"
+  }
+}
