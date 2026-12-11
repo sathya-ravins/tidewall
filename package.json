@@ -14,7 +14,7 @@
     "dev:server": "npm run dev -w server",
     "dev:web": "npm run dev -w web",
     "build": "npm run build -w web",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc -p packages/board && tsc -p server && tsc -p web",
     "test": "vitest run",
     "test:e2e": "playwright test"

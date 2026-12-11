@@ -32,3 +32,21 @@ test("two people see each other's strokes and erasures live", async ({ browser }
   await drawLine(bob, [200, 90], [200, 170]);
   await expect(alice.getByTestId("board")).toHaveAttribute("data-stroke-count", "0");
 });
+
+test("each person sees the other's named cursor", async ({ browser }) => {
+  const board = `e2e-presence-${Date.now()}`;
+  const alice = await openBoard(browser, board);
+  const nameField = alice.getByLabel("You");
+  await nameField.fill("Alice");
+  await nameField.press("Enter");
+  const bob = await openBoard(browser, board);
+
+  await expect(bob.getByRole("list", { name: "Also here" })).toContainText("Alice");
+  const box = await alice.getByTestId("board").boundingBox();
+  await alice.mouse.move(box!.x + 150, box!.y + 120);
+  const cursor = bob.getByTestId("remote-cursor");
+  await expect(cursor).toContainText("Alice");
+
+  await alice.close();
+  await expect(cursor).toHaveCount(0);
+});
