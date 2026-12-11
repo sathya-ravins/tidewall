@@ -13,12 +13,21 @@ style:
 stack:
   - {name: "SolidJS", area: frontend, why: "Fine-grained reactivity updates only the changed stroke, which matters with many live cursors."}
   - {name: "Yjs (CRDT)", area: realtime, why: "Merges concurrent edits without a central lock; every client converges to the same board."}
-  - {name: "y-websocket / Azure Web PubSub", area: realtime, why: "Transport for CRDT updates; locally a Node server, in the cloud a managed service."}
+  - {name: "y-websocket / Azure Web PubSub", area: realtime, why: "The browser uses the stock y-websocket client; the server is a compatible relay written for this project (ADR 0002). Web PubSub is the documented path to more than one instance, kept off in Terraform."}
   - {name: "perfect-freehand", area: frontend, why: "Turns pointer samples into natural pressure-like strokes."}
-  - {name: "Fastify", area: backend, why: "Lightweight Node server for auth and snapshot persistence."}
+  - {name: "Fastify", area: backend, why: "Lightweight Node server for the WebSocket rooms, the history API (timeline, state, fork) and serving the web app."}
   - {name: "Zod", area: backend, why: "Validates messages crossing the network boundary."}
-  - {name: "Cosmos DB / Blob", area: data, why: "Document snapshots and binary update logs."}
+  - {name: "Blob Storage (Cosmos DB left out)", area: data, why: "Append blobs hold each board's update log and block blobs its checkpoints. Cosmos DB was dropped because nothing queries across boards (ADR 0005)."}
   - {name: "Playwright (two browser contexts)", area: testing, why: "Proves two users see each other's edits in real time."}
+  - {name: "y-protocols + lib0", area: realtime, why: "The sync and awareness message formats and the binary encoder the server uses to speak to the stock y-websocket client, and to frame log records."}
+  - {name: "Vite + vite-plugin-solid", area: frontend, why: "Dev server with a proxy to the board server (HTTP and WebSocket) and the production build of the web app."}
+  - {name: "@fastify/websocket (ws)", area: backend, why: "WebSocket routes inside Fastify; ws exposes bufferedAmount, which the slow-client cutoff reads."}
+  - {name: "@fastify/static", area: backend, why: "Serves the built web app from the same process, so the Azure deploy is one container."}
+  - {name: "@azure/storage-blob", area: data, why: "Append blobs for each board's update log and block blobs for checkpoints."}
+  - {name: "@azure/identity", area: data, why: "DefaultAzureCredential, so in Azure the app reaches Blob Storage with its managed identity and no keys."}
+  - {name: "Azurite", area: testing, why: "Local Blob Storage emulator; CI runs the Blob store tests against it."}
+  - {name: "Vitest + Prettier + ESLint (typescript-eslint, eslint-plugin-solid)", area: testing, why: "Unit tests across the three workspaces; one formatter and lint with no warnings allowed."}
+  - {name: "Terraform (azurerm 5.x) + tflint + trivy", area: infra, why: "The Azure design as code, validated and scanned in CI without credentials."}
 unique:
   - {name: "Rewind and branch", what: "The CRDT update log is replayed to scrub the board through time; any past point can be forked into a new board.", why: "Collaboration tools have undo, not a timeline you can branch like git."}
   - {name: "Anchored threads", what: "Chat messages attach to a board region; moving or deleting shapes there surfaces the thread so context is not lost.", why: "Separates discussion by location instead of one long chat."}
@@ -26,3 +35,47 @@ milestones: ["Solo canvas", "CRDT sync between two tabs", "Presence and cursors"
 concepts: ["CRDTs vs operational transform", "WebSocket lifecycle", "Eventual consistency", "Backpressure"]
 interview: ["What happens if two users erase and draw the same stroke offline?", "How large does the update log get and how do you compact it?", "How do you scale WebSockets horizontally?"]
 risks: ["Log growth: snapshot every N updates"]
+walkthrough:
+  overview: "An npm workspace with three packages. packages/board is the shared document model: strokes and threads stored in one Yjs document, with Zod-checked readers that skip anything malformed a peer wrote. server/ is a Fastify process that relays the y-websocket protocol per board (room.ts), loads boards from and writes them to an update log (log/), and serves the timeline, state-at-entry and fork endpoints. web/ is a SolidJS app that draws the document on a canvas with perfect-freehand, shows presence from the awareness protocol, and adds the rewind bar and thread panel. infra/ is the Azure design in Terraform, validated but not applied."
+  files:
+    - path: packages/board/src/strokes.ts
+      explanation: "A stroke is a Y.Map with colour, size, author, creation time, a move offset and its points as a Y.Array of x, y, pressure triples. Appending to the array syncs a stroke while it is drawn. readStrokes() validates each stroke and sorts by creation time then id, because map iteration order is not the same on every client."
+      key_lines:
+        - "extendStroke() does nothing if the stroke is gone: someone else erased it mid-draw, and the extra points are dropped, which is also how the CRDT resolves it."
+        - "strokeAt() hit-tests from the top of the stack down, subtracting the move offset from the pointer rather than moving every point."
+    - path: packages/board/src/threads.ts
+      explanation: "createThread() records the region and the strokes overlapping it, each with its move offset at that moment. anchorOf() compares those with the current strokes and returns intact, moved, partly-erased or erased, plus where the pin should now sit (the region shifted by the average move)."
+      key_lines:
+        - "Storing offsets at pin time, not boxes, means a move made before the thread existed is not reported as a move."
+    - path: server/src/room.ts
+      explanation: "One board in memory: a Y.Doc, an Awareness instance and the connected sockets. join() sends sync step 1 and current presence; receive() switches on the message type; doc and awareness updates are broadcast to every peer."
+      key_lines:
+        - "readSyncMessage(..., rethrow): the default error handler only logs a bad update; rethrowing lets the route close the socket with 1007."
+        - "send() closes a peer with 1013 once bufferedAmount passes 4 MB, instead of queueing without limit. Reconnecting resyncs it in one merged update."
+        - "Each peer maps to the awareness ids it announced, so its cursor is removed even if the socket dies without a goodbye."
+    - path: server/src/awareness-filter.ts
+      explanation: "Decodes an awareness update (count, then client id, clock and JSON state per entry), keeps entries whose state is null or matches the presence schema, and re-encodes them."
+    - path: server/src/rooms.ts and server/src/app.ts
+      explanation: "Rooms opens a board on first join by loading the log, and on last leave flushes the pending batch before dropping it, checking that nobody joined during the flush. The WebSocket route attaches its message handler immediately and chains each message on the join promise, so messages that arrive during the load apply in order."
+    - path: server/src/log/board-log.ts
+      explanation: "record() buffers updates and flush() merges them with Y.mergeUpdates into one entry with a sequence number and time. Every 200 entries it also captures Y.encodeStateAsUpdate(doc) as a checkpoint. stateAt(n) loads the newest checkpoint at or before n and replays the rest."
+      key_lines:
+        - "The checkpoint state is taken before any await, so it matches the entry exactly even if more updates arrive while the write is in flight."
+        - "Writes are chained on one promise so entries reach storage in sequence order; a failed write is reported and forces a checkpoint on the next entry."
+    - path: server/src/log/blob-store.ts
+      explanation: "The LogStore for Azure: an append blob per board for framed log records and a block blob per checkpoint. listBlobsFlat finds checkpoint sequence numbers; a 404 RestError means the board has no data yet."
+    - path: server/src/history-routes.ts
+      explanation: "GET timeline and GET state?seq=n flush a live board first, so readers see updates still in the 250 ms buffer. POST fork writes the state at n as entry 1 and checkpoint 1 of a new board, with meta.forkedFrom set inside the document."
+    - path: web/src/Canvas.tsx
+      explanation: "Pointer events become document operations for the four tools. Rendering keeps a Path2D per stroke keyed by point count and size, so only strokes that changed are rebuilt. Coalesced pointer events keep fast strokes smooth."
+    - path: web/src/RewindBar.tsx
+      explanation: "Loads the timeline, then fetches the state at the slider position. Each request gets a number and only the newest answer is drawn, so fast scrubbing does not show stale states. Play steps through entries every 150 ms."
+    - path: infra/app.tf and infra/storage.tf
+      explanation: "App Service (B1, WebSockets, VNet integration) running the image from the registry with a managed identity that has AcrPull on the registry and Storage Blob Data Contributor on the one container. The storage account has shared keys off and only accepts the app subnet's service endpoint; the container is created through the management plane so Terraform does not need data-plane network access."
+results:
+  - {metric: "Unit tests and line coverage (Vitest, Blob store against Azurite)", value: "75 passed, 92.8% of lines", source: "docs/results/test-run-2026-12-11.md"}
+  - {metric: "End-to-end paths (Playwright, two browser contexts)", value: "4 passed", source: "docs/results/test-run-2026-12-11.md"}
+  - {metric: "Update log batching, 10 strokes x 60 samples at 16 ms", value: "600 raw updates (22,918 bytes) became 41 log entries (17,734 bytes); rebuilt in 5.4 ms", source: "docs/results/update-log-2026-12-11.md"}
+  - {metric: "Update log batching, 100 strokes x 60 samples", value: "6,000 raw updates became 407 entries (179,057 bytes, 1.5x the final state); rebuilt from the entry-400 checkpoint in 9.8 ms", source: "docs/results/update-log-2026-12-11.md"}
+  - {metric: "Container image scan (trivy, HIGH/CRITICAL, fixable)", value: "0 findings", source: "local run 2026-12-11 and CI image job"}
+  - {metric: "Terraform", value: "validate, fmt, tflint (azurerm ruleset) and trivy clean; not applied", source: "local run 2026-12-11 and CI terraform workflow"}
