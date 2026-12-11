@@ -1,6 +1,6 @@
 import { createSignal, For } from "solid-js";
-import * as Y from "yjs";
 import { Canvas, type Tool } from "./Canvas.tsx";
+import { boardFromUrl, createSession } from "./session.ts";
 import { createStrokes } from "./strokes-signal.ts";
 
 const PALETTE = [
@@ -20,8 +20,8 @@ const TOOLS: { id: Tool; label: string }[] = [
 ];
 
 export function App() {
-  const doc = new Y.Doc();
-  const strokes = createStrokes(() => doc);
+  const session = createSession(boardFromUrl());
+  const strokes = createStrokes(() => session.doc);
   const [tool, setTool] = createSignal<Tool>("pen");
   const [colour, setColour] = createSignal<string>(PALETTE[0].value);
   const [size, setSize] = createSignal<number>(SIZES[1]);
@@ -30,6 +30,10 @@ export function App() {
     <div class="shell">
       <header class="topbar">
         <h1 class="chrome">tidewall</h1>
+        <p class="status" data-status={session.status()} role="status">
+          <span class="led" aria-hidden="true" />
+          {session.board} · {session.status()}
+        </p>
         <div class="toolbar" role="toolbar" aria-label="Drawing tools">
           <For each={TOOLS}>
             {(item) => (
@@ -74,7 +78,7 @@ export function App() {
       </header>
       <main class="stage">
         <Canvas
-          doc={doc}
+          doc={session.doc}
           strokes={strokes()}
           tool={tool()}
           pen={{ colour: colour(), size: size() }}

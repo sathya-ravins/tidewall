@@ -11,6 +11,8 @@
     "@tidewall/board": "*",
     "perfect-freehand": "1.2.3",
     "solid-js": "1.9.20",
+    "y-protocols": "1.0.7",
+    "y-websocket": "3.1.0",
     "yjs": "13.6.33"
   },
   "devDependencies": {

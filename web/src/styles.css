@@ -179,3 +179,32 @@ button {
     animation: none !important;
   }
 }
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--step-0);
+  font-weight: 700;
+  background: var(--panel);
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+}
+
+.led {
+  width: 12px;
+  height: 12px;
+  background: var(--orange);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+
+.status[data-status="connected"] .led {
+  background: var(--lime);
+}
+
+.status[data-status="disconnected"] .led {
+  background: var(--pink);
+}
