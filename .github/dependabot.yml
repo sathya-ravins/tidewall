@@ -22,6 +22,15 @@ updates:
       # vite-plugin-solid and eslint-plugin-solid target Solid 1.x.
       - dependency-name: solid-js
         update-types: ["version-update:semver-major"]
+      # Types track the Node major in CI and the Dockerfile (24).
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
       npm:
         patterns: ["*"]
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
