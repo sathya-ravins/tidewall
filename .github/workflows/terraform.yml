@@ -2,10 +2,10 @@ name: terraform
 
 on:
   pull_request:
-    paths: ["infra/**"]
+    paths: ["infra/**", ".github/workflows/terraform.yml"]
   push:
     branches: [main]
-    paths: ["infra/**"]
+    paths: ["infra/**", ".github/workflows/terraform.yml"]
 
 permissions:
   contents: read
