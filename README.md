@@ -93,6 +93,25 @@ The last recorded run is in [docs/results/test-run-2026-12-11.md](docs/results/t
 [docs/results/update-log-2026-12-11.md](docs/results/update-log-2026-12-11.md) measures
 what batching does to the log on a simulated drawing session.
 
+## Deploying to Azure (not done yet)
+
+Needs an Azure subscription and the Azure CLI signed in. Check the cost in the Azure
+pricing calculator first; ADR 0005 lists what gets created.
+
+```bash
+cd infra
+cp terraform.tfvars.example terraform.tfvars   # subscription_id, alert_email, image_tag
+terraform init
+terraform apply -target=azurerm_container_registry.main   # the registry must exist before the push
+az acr login --name "$(terraform output -raw registry_login_server)"
+docker build -t "$(terraform output -raw registry_login_server)/tidewall:<image_tag>" ..
+docker push "$(terraform output -raw registry_login_server)/tidewall:<image_tag>"
+terraform plan    # review, then
+terraform apply
+```
+
+Teardown: `terraform destroy`. That deletes the storage account and every board in it; blob soft delete does not outlive the account.
+
 ## Known gaps
 
 - No sign-in. Anyone with a board id can join, draw and fork it.
