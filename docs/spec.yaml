@@ -77,5 +77,5 @@ results:
   - {metric: "End-to-end paths (Playwright, two browser contexts)", value: "4 passed", source: "docs/results/test-run-2026-12-11.md"}
   - {metric: "Update log batching, 10 strokes x 60 samples at 16 ms", value: "600 raw updates (22,918 bytes) became 41 log entries (17,734 bytes); rebuilt in 5.4 ms", source: "docs/results/update-log-2026-12-11.md"}
   - {metric: "Update log batching, 100 strokes x 60 samples", value: "6,000 raw updates became 407 entries (179,057 bytes, 1.5x the final state); rebuilt from the entry-400 checkpoint in 9.8 ms", source: "docs/results/update-log-2026-12-11.md"}
-  - {metric: "Container image scan (trivy, HIGH/CRITICAL, fixable)", value: "0 findings", source: "local run 2026-12-11 and CI image job"}
+  - {metric: "Container image scan (trivy, HIGH/CRITICAL, fixable)", value: "0 findings once npm was removed from the runtime image; the first CI scan found 22 HIGH, all in the tar bundled with npm in the base image", source: "CI image job, 2026-12-11"}
   - {metric: "Terraform", value: "validate, fmt, tflint (azurerm ruleset) and trivy clean; not applied", source: "local run 2026-12-11 and CI terraform workflow"}
