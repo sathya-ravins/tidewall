@@ -1,9 +1,12 @@
-import { createEffect, createSignal, For, untrack } from "solid-js";
+import { createEffect, createSignal, For, Show, untrack } from "solid-js";
 import { userName } from "@tidewall/board";
+import type * as Y from "yjs";
 import { Canvas, type Tool } from "./Canvas.tsx";
 import { Cursors } from "./Cursors.tsx";
+import { forkOrigin, formatTime } from "./history.ts";
 import { playJoinSound } from "./join-sound.ts";
 import { colourFor, createPeers, randomName } from "./presence.ts";
+import { RewindBar } from "./RewindBar.tsx";
 import { boardFromUrl, createSession } from "./session.ts";
 import { createStrokes } from "./strokes-signal.ts";
 
@@ -28,7 +31,12 @@ const MUTE_KEY = "tidewall:muted";
 
 export function App() {
   const session = createSession(boardFromUrl());
-  const strokes = createStrokes(() => session.doc);
+  const [rewinding, setRewinding] = createSignal(false);
+  const [preview, setPreview] = createSignal<Y.Doc | null>(null);
+  const shownDoc = () => preview() ?? session.doc;
+  const strokes = createStrokes(shownDoc);
+  const [origin, setOrigin] = createSignal(forkOrigin(session.doc));
+  session.doc.on("update", () => setOrigin(forkOrigin(session.doc)));
   const awareness = session.provider.awareness;
   const [tool, setTool] = createSignal<Tool>("pen");
   const [colour, setColour] = createSignal<string>(PALETTE[0].value);
@@ -59,6 +67,22 @@ export function App() {
     });
   };
 
+  const closeRewind = () => {
+    setRewinding(false);
+    preview()?.destroy();
+    setPreview(null);
+  };
+
+  const showPreview = (doc: Y.Doc) => {
+    preview()?.destroy();
+    setPreview(doc);
+  };
+
+  const openFork = (board: string) => {
+    // A full navigation gives the fork a fresh session and its own shareable URL.
+    window.location.search = `?board=${encodeURIComponent(board)}`;
+  };
+
   const rename = (value: string) => {
     const parsed = userName.safeParse(value);
     if (parsed.success) setName(parsed.data);
@@ -85,6 +109,14 @@ export function App() {
               </button>
             )}
           </For>
+          <button
+            type="button"
+            class="chunky"
+            aria-pressed={rewinding()}
+            onClick={() => (rewinding() ? closeRewind() : setRewinding(true))}
+          >
+            Rewind
+          </button>
           <span class="divider" aria-hidden="true" />
           <For each={PALETTE}>
             {(swatch) => (
@@ -142,17 +174,31 @@ export function App() {
           </button>
         </div>
       </header>
+      <Show when={origin()}>
+        {(from) => (
+          <p class="fork-note">
+            Forked from <a href={`?board=${encodeURIComponent(from().board)}`}>{from().board}</a> at entry{" "}
+            {from().seq}
+            {from().at === null ? "" : ` (${formatTime(from().at as number)})`}
+          </p>
+        )}
+      </Show>
+      <Show when={rewinding()}>
+        <RewindBar board={session.board} onPreview={showPreview} onFork={openFork} onClose={closeRewind} />
+      </Show>
       <main class="stage">
         <Canvas
-          doc={session.doc}
+          doc={shownDoc()}
           strokes={strokes()}
           tool={tool()}
           pen={{ colour: colour(), size: size() }}
           author={name()}
-          readOnly={false}
+          readOnly={rewinding()}
           onPointer={publishCursor}
         />
-        <Cursors peers={peers()} />
+        <Show when={!rewinding()}>
+          <Cursors peers={peers()} />
+        </Show>
       </main>
     </div>
   );

@@ -42,8 +42,8 @@ body {
 }
 
 .shell {
-  display: grid;
-  grid-template-rows: auto 1fr;
+  display: flex;
+  flex-direction: column;
   height: 100%;
 }
 
@@ -143,6 +143,7 @@ button {
 
 .stage {
   position: relative;
+  flex: 1;
   overflow: hidden;
   background-color: var(--paper);
   background-image:
@@ -288,4 +289,53 @@ button {
   border: 2px solid var(--ink);
   border-radius: 999px;
   white-space: nowrap;
+}
+
+.rewind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  background: #8af2ff;
+  border-bottom: 3px solid var(--ink);
+}
+
+.scrubber {
+  flex: 1 1 240px;
+}
+
+.scrubber input {
+  width: 100%;
+  accent-color: var(--pink);
+}
+
+.when {
+  min-width: 12rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.chunky.accent {
+  color: #ffffff;
+  background: #b8008f;
+}
+
+.fork-note {
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  font-size: var(--step-0);
+  background: #fff36b;
+  border-bottom: 3px solid var(--ink);
+}
+
+.fork-note a {
+  color: var(--blue);
+  font-weight: 700;
+}
+
+[role="alert"] {
+  margin: 0;
+  color: #c4001f;
+  font-weight: 700;
 }

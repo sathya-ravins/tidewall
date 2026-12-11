@@ -50,3 +50,35 @@ test("each person sees the other's named cursor", async ({ browser }) => {
   await alice.close();
   await expect(cursor).toHaveCount(0);
 });
+
+test("rewinding shows earlier states and a fork keeps the chosen one", async ({ browser }) => {
+  const board = `e2e-rewind-${Date.now()}`;
+  const page = await openBoard(browser, board);
+  const canvas = page.getByTestId("board");
+  await drawLine(page, [80, 80], [240, 80]);
+  await expect(canvas).toHaveAttribute("data-stroke-count", "1");
+  await drawLine(page, [80, 200], [240, 200]);
+  await expect(canvas).toHaveAttribute("data-stroke-count", "2");
+
+  await page.getByRole("button", { name: "Rewind" }).click();
+  const slider = page.getByRole("slider", { name: "Point in time" });
+  // A stroke can span several 250 ms batches, so the exact entry count varies.
+  // Entry 1 always holds the start of the first stroke.
+  await expect(page.getByTestId("rewind-position")).not.toContainText("0 / 0");
+  const entries = Number(await slider.getAttribute("max"));
+  expect(entries).toBeGreaterThanOrEqual(2);
+  await expect(canvas).toHaveAttribute("data-stroke-count", "2");
+  await slider.fill("0");
+  await expect(canvas).toHaveAttribute("data-stroke-count", "0");
+
+  await slider.fill("1");
+  await expect(canvas).toHaveAttribute("data-stroke-count", "1");
+  await page.getByRole("button", { name: "Fork from here" }).click();
+  await expect(page).toHaveURL(new RegExp(`board=${board}-fork-[0-9a-f]{6}`));
+  await expect(page.getByText(`Forked from ${board}`)).toBeVisible();
+  await expect(canvas).toHaveAttribute("data-stroke-count", "1");
+
+  // The original board still has both strokes.
+  const original = await openBoard(browser, board);
+  await expect(original.getByTestId("board")).toHaveAttribute("data-stroke-count", "2");
+});
