@@ -1,10 +1,9 @@
 import { createEffect, createSignal, onCleanup, type Accessor } from "solid-js";
-import { readStrokes, type Stroke } from "@tidewall/board";
 import type * as Y from "yjs";
 
-/** Re-reads the strokes after document changes, at most once per animation frame. */
-export function createStrokes(doc: Accessor<Y.Doc>): Accessor<readonly Stroke[]> {
-  const [strokes, setStrokes] = createSignal<readonly Stroke[]>([]);
+/** Re-reads a view of the document after changes, at most once per animation frame. */
+export function createDocSignal<T>(doc: Accessor<Y.Doc>, read: (doc: Y.Doc) => T): Accessor<T> {
+  const [value, setValue] = createSignal<T>(read(doc()));
   createEffect(() => {
     const current = doc();
     let frame = 0;
@@ -12,15 +11,15 @@ export function createStrokes(doc: Accessor<Y.Doc>): Accessor<readonly Stroke[]>
       if (frame !== 0) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
-        setStrokes(readStrokes(current));
+        setValue(() => read(current));
       });
     };
-    setStrokes(readStrokes(current));
+    setValue(() => read(current));
     current.on("update", onUpdate);
     onCleanup(() => {
       current.off("update", onUpdate);
       cancelAnimationFrame(frame);
     });
   });
-  return strokes;
+  return value;
 }

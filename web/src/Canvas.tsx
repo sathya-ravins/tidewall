@@ -1,10 +1,11 @@
-import { createEffect, onCleanup, onMount } from "solid-js";
+import { createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import {
   beginStroke,
   eraseStrokes,
   extendStroke,
   moveStroke,
   strokeAt,
+  type Box,
   type Point,
   type Stroke,
   type StrokeStyle,
@@ -12,7 +13,7 @@ import {
 import type * as Y from "yjs";
 import { drawnWithPen, strokePath } from "./freehand.ts";
 
-export type Tool = "pen" | "eraser" | "move";
+export type Tool = "pen" | "eraser" | "move" | "comment";
 
 interface CanvasProps {
   doc: Y.Doc;
@@ -22,16 +23,29 @@ interface CanvasProps {
   author: string;
   readOnly: boolean;
   onPointer?: (point: { x: number; y: number } | null) => void;
+  /** Called when a region is dragged out with the comment tool. */
+  onRegion?: (region: Box) => void;
 }
 
 type Gesture =
   | { kind: "draw"; id: string }
   | { kind: "erase" }
-  | { kind: "move"; id: string; lastX: number; lastY: number };
+  | { kind: "move"; id: string; lastX: number; lastY: number }
+  | { kind: "region"; startX: number; startY: number };
+
+function regionBetween(ax: number, ay: number, bx: number, by: number): Box {
+  return {
+    x: Math.min(ax, bx),
+    y: Math.min(ay, by),
+    width: Math.abs(bx - ax),
+    height: Math.abs(by - ay),
+  };
+}
 
 export function Canvas(props: CanvasProps) {
   let canvas!: HTMLCanvasElement;
   let gesture: Gesture | null = null;
+  const [draft, setDraft] = createSignal<Box | null>(null);
   // Path2D objects are rebuilt only when a stroke gains points or changes size.
   const paths = new Map<string, { key: string; path: Path2D }>();
 
@@ -60,6 +74,14 @@ export function Canvas(props: CanvasProps) {
       ctx.restore();
     }
     for (const id of paths.keys()) if (!live.has(id)) paths.delete(id);
+    const region = draft();
+    if (region !== null) {
+      ctx.setLineDash([8, 6]);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#b8008f";
+      ctx.strokeRect(region.x, region.y, region.width, region.height);
+      ctx.setLineDash([]);
+    }
   };
 
   const resize = () => {
@@ -100,9 +122,12 @@ export function Canvas(props: CanvasProps) {
     } else if (props.tool === "eraser") {
       gesture = { kind: "erase" };
       eraseAt(x, y);
-    } else {
+    } else if (props.tool === "move") {
       const hit = strokeAt(props.strokes, x, y);
       if (hit !== null) gesture = { kind: "move", id: hit.id, lastX: x, lastY: y };
+    } else {
+      gesture = { kind: "region", startX: x, startY: y };
+      setDraft({ x, y, width: 0, height: 0 });
     }
   };
 
@@ -117,13 +142,25 @@ export function Canvas(props: CanvasProps) {
       extendStroke(props.doc, gesture.id, samples.length > 0 ? samples.map(pointOf) : [point]);
     } else if (gesture.kind === "erase") {
       eraseAt(x, y);
-    } else {
+    } else if (gesture.kind === "move") {
       moveStroke(props.doc, gesture.id, x - gesture.lastX, y - gesture.lastY);
       gesture = { ...gesture, lastX: x, lastY: y };
+    } else {
+      setDraft(regionBetween(gesture.startX, gesture.startY, x, y));
     }
   };
 
   const endGesture = () => {
+    const region = draft();
+    // A click without a drag pins a small region around the point.
+    if (gesture?.kind === "region" && region !== null) {
+      props.onRegion?.(
+        region.width < 8 && region.height < 8
+          ? { x: region.x - 20, y: region.y - 20, width: 40, height: 40 }
+          : region,
+      );
+    }
+    setDraft(null);
     gesture = null;
   };
 
@@ -138,7 +175,10 @@ export function Canvas(props: CanvasProps) {
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endGesture}
-      onPointerCancel={endGesture}
+      onPointerCancel={() => {
+        setDraft(null);
+        gesture = null;
+      }}
       onPointerLeave={() => props.onPointer?.(null)}
     />
   );

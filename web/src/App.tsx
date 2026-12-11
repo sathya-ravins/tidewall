@@ -1,5 +1,14 @@
 import { createEffect, createSignal, For, Show, untrack } from "solid-js";
-import { userName } from "@tidewall/board";
+import {
+  anchorOf,
+  createThread,
+  readStrokes,
+  readThreads,
+  replyToThread,
+  setResolved,
+  userName,
+  type Box,
+} from "@tidewall/board";
 import type * as Y from "yjs";
 import { Canvas, type Tool } from "./Canvas.tsx";
 import { Cursors } from "./Cursors.tsx";
@@ -8,7 +17,8 @@ import { playJoinSound } from "./join-sound.ts";
 import { colourFor, createPeers, randomName } from "./presence.ts";
 import { RewindBar } from "./RewindBar.tsx";
 import { boardFromUrl, createSession } from "./session.ts";
-import { createStrokes } from "./strokes-signal.ts";
+import { createDocSignal } from "./doc-signal.ts";
+import { ThreadPanel, ThreadPins, type PlacedThread } from "./Threads.tsx";
 
 const PALETTE = [
   { name: "Hot pink", value: "#ff2bd6" },
@@ -24,6 +34,7 @@ const TOOLS: { id: Tool; label: string }[] = [
   { id: "pen", label: "Pen" },
   { id: "eraser", label: "Eraser" },
   { id: "move", label: "Move" },
+  { id: "comment", label: "Comment" },
 ];
 
 const NAME_KEY = "tidewall:name";
@@ -34,7 +45,12 @@ export function App() {
   const [rewinding, setRewinding] = createSignal(false);
   const [preview, setPreview] = createSignal<Y.Doc | null>(null);
   const shownDoc = () => preview() ?? session.doc;
-  const strokes = createStrokes(shownDoc);
+  const strokes = createDocSignal(shownDoc, readStrokes);
+  const threads = createDocSignal(shownDoc, readThreads);
+  const placedThreads = (): PlacedThread[] =>
+    threads().map((thread, i) => ({ number: i + 1, thread, anchor: anchorOf(thread, strokes()) }));
+  const [selectedThread, setSelectedThread] = createSignal<string | null>(null);
+  const [draftRegion, setDraftRegion] = createSignal<Box | null>(null);
   const [origin, setOrigin] = createSignal(forkOrigin(session.doc));
   session.doc.on("update", () => setOrigin(forkOrigin(session.doc)));
   const awareness = session.provider.awareness;
@@ -47,7 +63,11 @@ export function App() {
     if (!muted()) playJoinSound();
   });
 
-  awareness.setLocalState({ name: untrack(name), colour: colourFor(awareness.clientID), cursor: null });
+  awareness.setLocalState({
+    name: untrack(name),
+    colour: colourFor(awareness.clientID),
+    cursor: null,
+  });
 
   createEffect(() => {
     localStorage.setItem(NAME_KEY, name());
@@ -82,6 +102,23 @@ export function App() {
     // A full navigation gives the fork a fresh session and its own shareable URL.
     window.location.search = `?board=${encodeURIComponent(board)}`;
   };
+
+  const startThread = (text: string) => {
+    const region = draftRegion();
+    if (region === null) return;
+    const id = crypto.randomUUID();
+    createThread(session.doc, id, region, name(), text, strokes());
+    setDraftRegion(null);
+    setSelectedThread(id);
+  };
+
+  const reply = (id: string, text: string) =>
+    replyToThread(session.doc, id, {
+      id: crypto.randomUUID(),
+      author: name(),
+      text,
+      at: Date.now(),
+    });
 
   const rename = (value: string) => {
     const parsed = userName.safeParse(value);
@@ -177,29 +214,56 @@ export function App() {
       <Show when={origin()}>
         {(from) => (
           <p class="fork-note">
-            Forked from <a href={`?board=${encodeURIComponent(from().board)}`}>{from().board}</a> at entry{" "}
-            {from().seq}
+            Forked from <a href={`?board=${encodeURIComponent(from().board)}`}>{from().board}</a> at
+            entry {from().seq}
             {from().at === null ? "" : ` (${formatTime(from().at as number)})`}
           </p>
         )}
       </Show>
       <Show when={rewinding()}>
-        <RewindBar board={session.board} onPreview={showPreview} onFork={openFork} onClose={closeRewind} />
-      </Show>
-      <main class="stage">
-        <Canvas
-          doc={shownDoc()}
-          strokes={strokes()}
-          tool={tool()}
-          pen={{ colour: colour(), size: size() }}
-          author={name()}
-          readOnly={rewinding()}
-          onPointer={publishCursor}
+        <RewindBar
+          board={session.board}
+          onPreview={showPreview}
+          onFork={openFork}
+          onClose={closeRewind}
         />
-        <Show when={!rewinding()}>
-          <Cursors peers={peers()} />
-        </Show>
-      </main>
+      </Show>
+      <div class="workspace">
+        <main class="stage">
+          <Canvas
+            doc={shownDoc()}
+            strokes={strokes()}
+            tool={tool()}
+            pen={{ colour: colour(), size: size() }}
+            author={name()}
+            readOnly={rewinding()}
+            onPointer={publishCursor}
+            onRegion={(region) => {
+              setDraftRegion(region);
+              setSelectedThread(null);
+            }}
+          />
+          <ThreadPins
+            threads={placedThreads()}
+            selected={selectedThread()}
+            onSelect={setSelectedThread}
+          />
+          <Show when={!rewinding()}>
+            <Cursors peers={peers()} />
+          </Show>
+        </main>
+        <ThreadPanel
+          threads={placedThreads()}
+          selected={selectedThread()}
+          draft={draftRegion()}
+          readOnly={rewinding()}
+          onSelect={setSelectedThread}
+          onCreate={startThread}
+          onCancelDraft={() => setDraftRegion(null)}
+          onReply={reply}
+          onResolve={(id, resolved) => setResolved(session.doc, id, resolved)}
+        />
+      </div>
     </div>
   );
 }

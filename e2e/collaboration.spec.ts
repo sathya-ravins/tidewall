@@ -7,12 +7,18 @@ async function drawLine(page: Page, from: [number, number], to: [number, number]
   await page.mouse.down();
   for (let step = 1; step <= 10; step++) {
     const t = step / 10;
-    await page.mouse.move(box.x + from[0] + (to[0] - from[0]) * t, box.y + from[1] + (to[1] - from[1]) * t);
+    await page.mouse.move(
+      box.x + from[0] + (to[0] - from[0]) * t,
+      box.y + from[1] + (to[1] - from[1]) * t,
+    );
   }
   await page.mouse.up();
 }
 
-async function openBoard(browser: import("@playwright/test").Browser, board: string): Promise<Page> {
+async function openBoard(
+  browser: import("@playwright/test").Browser,
+  board: string,
+): Promise<Page> {
   const context = await browser.newContext();
   const page = await context.newPage();
   await page.goto(`/?board=${board}`);
@@ -81,4 +87,30 @@ test("rewinding shows earlier states and a fork keeps the chosen one", async ({ 
   // The original board still has both strokes.
   const original = await openBoard(browser, board);
   await expect(original.getByTestId("board")).toHaveAttribute("data-stroke-count", "2");
+});
+
+test("a thread pinned to a shape is flagged when someone moves the shape", async ({ browser }) => {
+  const board = `e2e-threads-${Date.now()}`;
+  const alice = await openBoard(browser, board);
+  const bob = await openBoard(browser, board);
+  await drawLine(alice, [100, 100], [200, 100]);
+
+  await alice.getByRole("button", { name: "Comment" }).click();
+  await drawLine(alice, [80, 80], [220, 130]);
+  await alice.getByPlaceholder("Start a thread about this area").fill("Should this be longer?");
+  await alice.getByRole("button", { name: "Pin thread" }).click();
+
+  const bobThread = bob.getByTestId("thread");
+  await expect(bobThread).toContainText("Should this be longer?");
+  await expect(bob.getByTestId("anchor-state")).toHaveCount(0);
+
+  await bob.getByRole("button", { name: "Move" }).click();
+  await drawLine(bob, [150, 100], [150, 300]);
+  await expect(alice.getByRole("heading", { name: "Needs a look" })).toBeVisible();
+  await expect(alice.getByTestId("anchor-state")).toHaveText("Shapes moved");
+
+  await bob.getByRole("button", { name: /^Thread 1:/ }).click();
+  await bob.getByPlaceholder("Reply").fill("Moved it lower");
+  await bob.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect(alice.getByTestId("thread")).toContainText("Moved it lower");
 });
