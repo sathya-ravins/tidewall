@@ -1,5 +1,11 @@
 # Update logs (append blobs) and checkpoints (block blobs), one prefix per board.
 
+# Two Semgrep rules are suppressed here, both checked by hand:
+# - storage-allow-microsoft-service-bypass: bypass already lists AzureServices;
+#   the rule's pattern only matches when another entry comes before it.
+# - storage-queue-services-logging: the account holds no queues. Blob reads and
+#   writes are logged through the diagnostic setting at the end of this file.
+# nosemgrep: terraform.azure.security.storage.storage-allow-microsoft-service-bypass.storage-allow-microsoft-service-bypass, terraform.azure.security.storage.storage-queue-services-logging.storage-queue-services-logging
 resource "azurerm_storage_account" "boards" {
   # Storage account names allow only 3-24 lower-case letters and digits.
   name                            = substr(replace("st${local.name}boards", "-", ""), 0, 24)
@@ -56,5 +62,24 @@ resource "azurerm_storage_management_policy" "boards" {
         delete_after_days_since_creation = 30
       }
     }
+  }
+}
+
+resource "azurerm_monitor_diagnostic_setting" "blobs" {
+  name                       = "to-log-analytics"
+  target_resource_id         = "${azurerm_storage_account.boards.id}/blobServices/default"
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.main.id
+
+  enabled_log {
+    category = "StorageRead"
+  }
+  enabled_log {
+    category = "StorageWrite"
+  }
+  enabled_log {
+    category = "StorageDelete"
+  }
+  enabled_metric {
+    category = "Transaction"
   }
 }
