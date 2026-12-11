@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { BlobLogStore } from "../src/log/blob-store.ts";
 
 // Runs against Azurite. CI starts it as a service container; locally run
-// `npx azurite-blob --inMemoryPersistence` and set AZURITE=1.
+// `npx -y -p azurite@3.38.0 azurite-blob --inMemoryPersistence` and set AZURITE=1.
 const connection = "UseDevelopmentStorage=true";
 
 describe.skipIf(process.env.AZURITE !== "1")("blob log store (Azurite)", () => {

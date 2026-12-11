@@ -1,3 +1,4 @@
+import fastifyStatic from "@fastify/static";
 import websocket from "@fastify/websocket";
 import Fastify, { type FastifyInstance } from "fastify";
 import { boardId } from "@tidewall/board";
@@ -17,6 +18,8 @@ export interface AppOptions {
   /** Interval between pings; a peer that misses one is dropped. */
   readonly heartbeatMs: number;
   readonly logger?: boolean;
+  /** Built web app to serve from /, so one container holds the whole app. */
+  readonly webRoot?: string;
 }
 
 export const defaultLimits = {
@@ -49,6 +52,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
 
   app.get("/api/health", async () => ({ status: "ok", rooms: rooms.count }));
   registerHistoryRoutes(app, options.store, rooms);
+
+  if (options.webRoot !== undefined) {
+    await app.register(fastifyStatic, { root: options.webRoot });
+  }
 
   app.get("/sync/:board", { websocket: true }, (socket, request) => {
     const params = boardParams.safeParse(request.params);

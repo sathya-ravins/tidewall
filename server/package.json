@@ -7,7 +7,9 @@
     "start": "node src/main.ts"
   },
   "dependencies": {
+    "@azure/identity": "4.14.1",
     "@azure/storage-blob": "12.34.0",
+    "@fastify/static": "11.0.0",
     "@fastify/websocket": "11.3.8",
     "@tidewall/board": "*",
     "fastify": "5.12.8",
