@@ -1,23 +1,23 @@
 SAFE := tools/safe-run.sh
 
-.PHONY: setup lint test check up down
+.PHONY: setup lint test e2e check dev
 
 setup:
-	uv sync --all-extras
+	npm ci
 	pre-commit install
 
 lint:
-	uv run ruff check . && uv run ruff format --check . && uv run mypy src
+	npm run lint && npm run typecheck
 
 test:
-	$(SAFE) uv run pytest -n 2
+	$(SAFE) npm test
+
+e2e:
+	$(SAFE) npm run test:e2e
 
 check: lint test
 	gitleaks detect --no-banner
 	trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL .
 
-up:
-	tools/containers.sh up && docker compose up -d
-
-down:
-	docker compose down
+dev:
+	npm run dev:web

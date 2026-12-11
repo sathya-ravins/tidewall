@@ -21,3 +21,8 @@ data/interim/
 *.ckpt
 *.pt
 .DS_Store
+
+coverage/
+playwright-report/
+test-results/
+.data/

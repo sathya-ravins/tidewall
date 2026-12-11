@@ -9,3 +9,19 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # typescript-eslint supports TypeScript below 6.1.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # vite-plugin-solid and eslint-plugin-solid target Solid 1.x.
+      - dependency-name: solid-js
+        update-types: ["version-update:semver-major"]
+    groups:
+      npm:
+        patterns: ["*"]
