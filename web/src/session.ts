@@ -13,7 +13,18 @@ export interface Session {
   readonly synced: Accessor<boolean>;
 }
 
-const WORDS = ["neon", "glitter", "pixel", "bubble", "laser", "jelly", "orbit", "mango", "comet", "disco"];
+const WORDS = [
+  "neon",
+  "glitter",
+  "pixel",
+  "bubble",
+  "laser",
+  "jelly",
+  "orbit",
+  "mango",
+  "comet",
+  "disco",
+];
 
 function randomBoardId(): string {
   const pick = () => WORDS[Math.floor(Math.random() * WORDS.length)];

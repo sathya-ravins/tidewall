@@ -35,7 +35,9 @@ describe("strokes", () => {
   });
 
   it("rejects a style outside the allowed range", () => {
-    expect(() => beginStroke(new Y.Doc(), "s1", { colour: "red", size: 8 }, "ada", [0, 0, 1])).toThrow();
+    expect(() =>
+      beginStroke(new Y.Doc(), "s1", { colour: "red", size: 8 }, "ada", [0, 0, 1]),
+    ).toThrow();
     expect(() => beginStroke(new Y.Doc(), "s1", { ...pen, size: 500 }, "ada", [0, 0, 1])).toThrow();
   });
 

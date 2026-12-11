@@ -6,7 +6,12 @@ import * as Y from "yjs";
 import { beginStroke, readStrokes } from "@tidewall/board";
 import { BoardLog, stateAt, timeline } from "../src/log/board-log.ts";
 import { FileLogStore } from "../src/log/file-store.ts";
-import { decodeCheckpoint, encodeCheckpoint, pickCheckpoint, type LogStore } from "../src/log/records.ts";
+import {
+  decodeCheckpoint,
+  encodeCheckpoint,
+  pickCheckpoint,
+  type LogStore,
+} from "../src/log/records.ts";
 
 const pen = { colour: "#1f4bff", size: 8 };
 
@@ -81,7 +86,8 @@ describe("board log", () => {
   it("rebuilds the board as it stood at any entry", async () => {
     const { doc, log } = await live();
     for (const id of ["a", "b", "c", "d", "e"]) await drawAndFlush(doc, log, id);
-    const ids = async (seq?: number) => readStrokes(await stateAt(store, "b1", seq)).map((s) => s.id);
+    const ids = async (seq?: number) =>
+      readStrokes(await stateAt(store, "b1", seq)).map((s) => s.id);
     expect(await ids(0)).toEqual([]);
     expect(await ids(2)).toEqual(["a", "b"]);
     expect(await ids(4)).toEqual(["a", "b", "c", "d"]);
@@ -100,11 +106,18 @@ describe("board log", () => {
       entries: (b, a) => store.entries(b, a),
       checkpoint: (b, s) => store.checkpoint(b, s),
       writeCheckpoint: (b, c) => store.writeCheckpoint(b, c),
-      append: vi.fn().mockRejectedValueOnce(new Error("disk full")).mockImplementation((b, e) => store.append(b, e)),
+      append: vi
+        .fn()
+        .mockRejectedValueOnce(new Error("disk full"))
+        .mockImplementation((b, e) => store.append(b, e)),
     };
     const errors: unknown[] = [];
     const doc = new Y.Doc();
-    const log = await BoardLog.open(failing, "b1", doc, { ...options(), checkpointEvery: 100, onError: (e) => errors.push(e) });
+    const log = await BoardLog.open(failing, "b1", doc, {
+      ...options(),
+      checkpointEvery: 100,
+      onError: (e) => errors.push(e),
+    });
     doc.on("update", (update: Uint8Array) => log.record(update, doc));
     await drawAndFlush(doc, log, "a");
     await drawAndFlush(doc, log, "b");

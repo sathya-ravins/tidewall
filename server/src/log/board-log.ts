@@ -56,7 +56,13 @@ export class BoardLog {
   // document, so a checkpoint of it puts storage back in step.
   private checkpointNext = false;
 
-  private constructor(store: LogStore, board: string, options: BoardLogOptions, lastSeq: number, lastCheckpointSeq: number) {
+  private constructor(
+    store: LogStore,
+    board: string,
+    options: BoardLogOptions,
+    lastSeq: number,
+    lastCheckpointSeq: number,
+  ) {
     this.store = store;
     this.board = board;
     this.options = options;
@@ -66,7 +72,12 @@ export class BoardLog {
   }
 
   /** Loads the board's current state into `doc` and returns a log that continues it. */
-  static async open(store: LogStore, board: string, doc: Y.Doc, options: BoardLogOptions): Promise<BoardLog> {
+  static async open(
+    store: LogStore,
+    board: string,
+    doc: Y.Doc,
+    options: BoardLogOptions,
+  ): Promise<BoardLog> {
     const checkpoint = await store.checkpoint(board);
     const after = await store.entries(board, checkpoint?.seq ?? 0);
     doc.transact(() => {

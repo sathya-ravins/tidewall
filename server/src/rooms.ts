@@ -77,10 +77,14 @@ export class Rooms {
   private async load(board: string): Promise<OpenRoom> {
     const doc = new Y.Doc();
     const log = await BoardLog.open(this.store, board, doc, this.logOptions);
-    const room = new Room(board, {
-      maxBufferedBytes: this.maxBufferedBytes,
-      onUpdate: (update) => log.record(update, doc),
-    }, doc);
+    const room = new Room(
+      board,
+      {
+        maxBufferedBytes: this.maxBufferedBytes,
+        onUpdate: (update) => log.record(update, doc),
+      },
+      doc,
+    );
     return { room, log };
   }
 }

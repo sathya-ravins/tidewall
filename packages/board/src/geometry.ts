@@ -47,7 +47,12 @@ function distanceToSegment(px: number, py: number, a: Point, b: Point): number {
 }
 
 /** True when (x, y) is within `radius` of the polyline through `points`. */
-export function nearPolyline(points: readonly Point[], x: number, y: number, radius: number): boolean {
+export function nearPolyline(
+  points: readonly Point[],
+  x: number,
+  y: number,
+  radius: number,
+): boolean {
   if (points.length === 1) {
     const only = points[0] as Point;
     return Math.hypot(x - only[0], y - only[1]) <= radius;

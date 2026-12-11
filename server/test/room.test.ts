@@ -4,7 +4,13 @@ import { describe, expect, it } from "vitest";
 import * as awarenessProtocol from "y-protocols/awareness";
 import * as Y from "yjs";
 import { filterAwarenessUpdate } from "../src/awareness-filter.ts";
-import { CLOSE_TRY_AGAIN_LATER, CLOSE_UNSUPPORTED, MESSAGE_AWARENESS, Room, type Peer } from "../src/room.ts";
+import {
+  CLOSE_TRY_AGAIN_LATER,
+  CLOSE_UNSUPPORTED,
+  MESSAGE_AWARENESS,
+  Room,
+  type Peer,
+} from "../src/room.ts";
 
 class FakePeer implements Peer {
   readyState = 1;
@@ -43,7 +49,9 @@ describe("awareness filter", () => {
   });
 
   it("drops a state that does not match the schema", () => {
-    expect(filterAwarenessUpdate(awarenessUpdate({ name: "<img src=x>", colour: "red" }))).toBeNull();
+    expect(
+      filterAwarenessUpdate(awarenessUpdate({ name: "<img src=x>", colour: "red" })),
+    ).toBeNull();
   });
 
   it("drops a state that is not JSON", () => {

@@ -36,7 +36,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: options.logger ?? false });
   const rooms = new Rooms(
     options.store,
-    { ...options.log, onError: (error) => app.log.error({ err: error }, "update log write failed") },
+    {
+      ...options.log,
+      onError: (error) => app.log.error({ err: error }, "update log write failed"),
+    },
     options.maxBufferedBytes,
   );
 
@@ -77,15 +80,18 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
 
     socket.binaryType = "arraybuffer";
     socket.on("message", (data: ArrayBuffer) => {
-      void joined.then((room) => {
-        try {
-          room.receive(socket, new Uint8Array(data));
-        } catch (error) {
-          // lib0 throws on truncated or garbled binary; the client is broken, not the room.
-          request.log.warn({ err: error, board }, "dropping malformed message");
-          socket.close(CLOSE_INVALID_DATA, "malformed message");
-        }
-      }, () => undefined);
+      void joined.then(
+        (room) => {
+          try {
+            room.receive(socket, new Uint8Array(data));
+          } catch (error) {
+            // lib0 throws on truncated or garbled binary; the client is broken, not the room.
+            request.log.warn({ err: error, board }, "dropping malformed message");
+            socket.close(CLOSE_INVALID_DATA, "malformed message");
+          }
+        },
+        () => undefined,
+      );
     });
     socket.on("close", () => {
       clearInterval(heartbeat);

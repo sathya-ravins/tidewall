@@ -22,10 +22,16 @@ describe("history routes", () => {
     app = await buildApp({ ...defaultLimits, log: { batchMs: 10, checkpointEvery: 2 }, store });
     // Three entries, one stroke each, written straight to the store.
     const doc = new Y.Doc();
-    for (const [seq, id] of [[1, "a"], [2, "b"], [3, "c"]] as const) {
+    for (const [seq, id] of [
+      [1, "a"],
+      [2, "b"],
+      [3, "c"],
+    ] as const) {
       const before = Y.encodeStateVector(doc);
       beginStroke(doc, id, pen, "ada", [seq, seq, 0.5], seq);
-      await store.append("demo", [{ seq, at: seq * 1000, update: Y.encodeStateAsUpdate(doc, before) }]);
+      await store.append("demo", [
+        { seq, at: seq * 1000, update: Y.encodeStateAsUpdate(doc, before) },
+      ]);
     }
   });
 
@@ -35,7 +41,9 @@ describe("history routes", () => {
   });
 
   const strokesAt = async (board: string, seq?: number) => {
-    const response = await app.inject(`/api/boards/${board}/state${seq === undefined ? "" : `?seq=${seq}`}`);
+    const response = await app.inject(
+      `/api/boards/${board}/state${seq === undefined ? "" : `?seq=${seq}`}`,
+    );
     expect(response.statusCode).toBe(200);
     const doc = new Y.Doc();
     Y.applyUpdate(doc, response.rawPayload);
@@ -60,25 +68,39 @@ describe("history routes", () => {
   });
 
   it("forks a past point into a new board that records where it came from", async () => {
-    const response = await app.inject({ method: "POST", url: "/api/boards/demo/fork", payload: { seq: 2 } });
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/boards/demo/fork",
+      payload: { seq: 2 },
+    });
     expect(response.statusCode).toBe(201);
     const { board } = response.json<{ board: string }>();
     expect(board).toMatch(/^demo-fork-[0-9a-f]{6}$/);
     const fork = await strokesAt(board);
     expect(fork.ids).toEqual(["a", "b"]);
     expect(fork.doc.getMap("meta").get("forkedFrom")).toEqual({ board: "demo", seq: 2, at: 2000 });
-    expect((await app.inject(`/api/boards/${board}/timeline`)).json<{ points: unknown[] }>().points).toHaveLength(1);
+    expect(
+      (await app.inject(`/api/boards/${board}/timeline`)).json<{ points: unknown[] }>().points,
+    ).toHaveLength(1);
   });
 
   it("refuses a fork from a point that does not exist", async () => {
-    const response = await app.inject({ method: "POST", url: "/api/boards/demo/fork", payload: { seq: 99 } });
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/boards/demo/fork",
+      payload: { seq: 99 },
+    });
     expect(response.statusCode).toBe(404);
   });
 
   it("rejects bad ids and bodies", async () => {
     expect((await app.inject("/api/boards/..%2F..%2Fetc/timeline")).statusCode).toBe(400);
     expect((await app.inject("/api/boards/demo/state?seq=-1")).statusCode).toBe(400);
-    const badBody = await app.inject({ method: "POST", url: "/api/boards/demo/fork", payload: { seq: "x" } });
+    const badBody = await app.inject({
+      method: "POST",
+      url: "/api/boards/demo/fork",
+      payload: { seq: "x" },
+    });
     expect(badBody.statusCode).toBe(400);
   });
 

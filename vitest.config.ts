@@ -9,7 +9,13 @@ export default defineConfig({
     ],
     coverage: {
       provider: "v8",
-      include: ["packages/board/src/**", "server/src/**", "web/src/freehand.ts", "web/src/presence.ts", "web/src/history.ts"],
+      include: [
+        "packages/board/src/**",
+        "server/src/**",
+        "web/src/freehand.ts",
+        "web/src/presence.ts",
+        "web/src/history.ts",
+      ],
       exclude: ["server/src/main.ts"],
       thresholds: { lines: 80, branches: 80 },
     },

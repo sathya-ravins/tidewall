@@ -28,7 +28,8 @@ export function registerHistoryRoutes(app: FastifyInstance, store: LogStore, roo
   app.get("/api/boards/:board/state", async (request, reply) => {
     const params = boardParams.safeParse(request.params);
     const query = stateQuery.safeParse(request.query);
-    if (!params.success || !query.success) return reply.code(400).send({ error: "invalid request" });
+    if (!params.success || !query.success)
+      return reply.code(400).send({ error: "invalid request" });
     await rooms.flush(params.data.board);
     const doc = await stateAt(store, params.data.board, query.data.seq);
     return reply.type("application/octet-stream").send(Buffer.from(Y.encodeStateAsUpdate(doc)));
@@ -47,7 +48,9 @@ export function registerHistoryRoutes(app: FastifyInstance, store: LogStore, roo
     }
 
     const doc = await stateAt(store, source, body.data.seq);
-    doc.getMap("meta").set("forkedFrom", { board: source, seq: body.data.seq, at: point?.at ?? null });
+    doc
+      .getMap("meta")
+      .set("forkedFrom", { board: source, seq: body.data.seq, at: point?.at ?? null });
     const state = Y.encodeStateAsUpdate(doc);
     const target = forkName(source);
     if ((await store.entries(target)).length > 0) {

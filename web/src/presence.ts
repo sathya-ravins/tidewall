@@ -7,7 +7,14 @@ export interface Peer extends PresenceState {
 }
 
 // Each passes 4.5:1 against white, so name tags stay readable.
-export const PRESENCE_COLOURS = ["#b8008f", "#1f4bff", "#b34700", "#00735a", "#7a1fd6", "#c4001f"] as const;
+export const PRESENCE_COLOURS = [
+  "#b8008f",
+  "#1f4bff",
+  "#b34700",
+  "#00735a",
+  "#7a1fd6",
+  "#c4001f",
+] as const;
 
 const ADJECTIVES = ["Pixel", "Neon", "Glitter", "Turbo", "Bubble", "Cosmic"];
 const ANIMALS = ["Fox", "Moth", "Otter", "Gecko", "Panda", "Koi"];

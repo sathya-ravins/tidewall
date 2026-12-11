@@ -98,7 +98,8 @@ export class Room {
       }
       case MESSAGE_AWARENESS: {
         const filtered = filterAwarenessUpdate(decoding.readVarUint8Array(decoder));
-        if (filtered !== null) awarenessProtocol.applyAwarenessUpdate(this.awareness, filtered, peer);
+        if (filtered !== null)
+          awarenessProtocol.applyAwarenessUpdate(this.awareness, filtered, peer);
         break;
       }
       case MESSAGE_QUERY_AWARENESS:

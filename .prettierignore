@@ -1,0 +1,9 @@
+package-lock.json
+coverage/
+playwright-report/
+test-results/
+**/dist/
+docs/
+infra/
+.github/
+*.md

@@ -77,14 +77,18 @@ describe("sync server", () => {
 
   it("closes a connection to an invalid board id", async () => {
     const socket = new WebSocket(`${url}/..%2Fetc`);
-    const code = await new Promise<number>((resolve) => socket.addEventListener("close", (e) => resolve(e.code)));
+    const code = await new Promise<number>((resolve) =>
+      socket.addEventListener("close", (e) => resolve(e.code)),
+    );
     expect(code).toBe(1008);
   });
 
   it("closes a connection that sends malformed binary", async () => {
     const socket = new WebSocket(`${url}/garbled`);
     await new Promise((resolve) => socket.addEventListener("open", resolve));
-    const closed = new Promise<number>((resolve) => socket.addEventListener("close", (e) => resolve(e.code)));
+    const closed = new Promise<number>((resolve) =>
+      socket.addEventListener("close", (e) => resolve(e.code)),
+    );
     socket.send(new Uint8Array([0, 2, 255]));
     expect(await closed).toBe(1007);
   });

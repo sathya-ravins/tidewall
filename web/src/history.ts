@@ -38,7 +38,11 @@ export async function forkAt(board: string, seq: number): Promise<string> {
 }
 
 /** Slider label: wall-clock time of the entry, or "start" for the empty board. */
-export function pointLabel(points: readonly TimelinePoint[], index: number, locale?: string): string {
+export function pointLabel(
+  points: readonly TimelinePoint[],
+  index: number,
+  locale?: string,
+): string {
   if (index === 0) return "start";
   const point = points[index - 1];
   if (point === undefined) return "now";
@@ -46,7 +50,11 @@ export function pointLabel(points: readonly TimelinePoint[], index: number, loca
 }
 
 export function formatTime(at: number, locale?: string): string {
-  return new Date(at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return new Date(at).toLocaleTimeString(locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
 }
 
 const forkMeta = z.object({ board: z.string(), seq: z.number(), at: z.number().nullable() });

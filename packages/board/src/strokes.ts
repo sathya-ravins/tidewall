@@ -123,7 +123,12 @@ export function strokeBox(stroke: Stroke): Box {
 }
 
 /** Topmost stroke under the pointer, for the eraser and move tools. */
-export function strokeAt(strokes: readonly Stroke[], x: number, y: number, slack = 4): Stroke | null {
+export function strokeAt(
+  strokes: readonly Stroke[],
+  x: number,
+  y: number,
+  slack = 4,
+): Stroke | null {
   for (let i = strokes.length - 1; i >= 0; i--) {
     const stroke = strokes[i] as Stroke;
     if (nearPolyline(stroke.points, x - stroke.dx, y - stroke.dy, stroke.size / 2 + slack)) {
