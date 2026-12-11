@@ -56,6 +56,14 @@ export class Rooms {
     }
   }
 
+  /** Writes a live board's pending updates so readers of the store see them. */
+  async flush(board: string): Promise<void> {
+    const opening = this.open.get(board);
+    if (opening === undefined) return;
+    const { room, log } = await opening;
+    await log.flush(room.doc);
+  }
+
   /** Writes every open board's pending updates, for shutdown. */
   async flushAll(): Promise<void> {
     await Promise.all(

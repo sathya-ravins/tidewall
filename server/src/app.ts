@@ -4,6 +4,7 @@ import { boardId } from "@tidewall/board";
 import { z } from "zod";
 import type { BoardLogOptions } from "./log/board-log.ts";
 import type { LogStore } from "./log/records.ts";
+import { registerHistoryRoutes } from "./history-routes.ts";
 import { Rooms } from "./rooms.ts";
 
 export interface AppOptions {
@@ -44,6 +45,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   app.addHook("onClose", () => rooms.flushAll());
 
   app.get("/api/health", async () => ({ status: "ok", rooms: rooms.count }));
+  registerHistoryRoutes(app, options.store, rooms);
 
   app.get("/sync/:board", { websocket: true }, (socket, request) => {
     const params = boardParams.safeParse(request.params);
