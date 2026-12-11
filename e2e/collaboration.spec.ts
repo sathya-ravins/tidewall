@@ -63,13 +63,16 @@ test("rewinding shows earlier states and a fork keeps the chosen one", async ({ 
   const canvas = page.getByTestId("board");
   await drawLine(page, [80, 80], [240, 80]);
   await expect(canvas).toHaveAttribute("data-stroke-count", "1");
+  // Let the server's 250 ms batch close, so the first entry cannot also hold
+  // the start of the second stroke (it did on a fast CI runner).
+  await page.waitForTimeout(400);
   await drawLine(page, [80, 200], [240, 200]);
   await expect(canvas).toHaveAttribute("data-stroke-count", "2");
 
   await page.getByRole("button", { name: "Rewind" }).click();
   const slider = page.getByRole("slider", { name: "Point in time" });
-  // A stroke can span several 250 ms batches, so the exact entry count varies.
-  // Entry 1 always holds the start of the first stroke.
+  // A stroke can span several batches, so the exact entry count varies.
+  // Entry 1 holds the start of the first stroke and nothing of the second.
   await expect(page.getByTestId("rewind-position")).not.toContainText("0 / 0");
   const entries = Number(await slider.getAttribute("max"));
   expect(entries).toBeGreaterThanOrEqual(2);
